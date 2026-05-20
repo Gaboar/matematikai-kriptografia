@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Kiterjesztett euklideszi algoritmus polinomokra</title>
+    <style>
+        body {
+            background: #f4f6f8;
+            margin: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 12px #0000001e;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        label[for="checkbox"] {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border: 1px solid #bbb;
+            font-size: 16px;
+        }
+
+        input[type="checkbox"] {
+            margin: 0;
+            width: 22px;
+            height: 22px;
+        }
+
+        button {
+            background: #4f71ac;
+            color: #fff;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+
+        button:hover {
+            background: #082d6d;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            overflow-x: auto;
+        }
+
+        th, td {
+            border: 1px solid #bbb;
+            padding: 10px;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        th {
+            background: #e8eefc;
+        }
+
+        .poly {
+            font-size: 15px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        .division {
+            padding: 8px;
+            font-size: 15px;
+            font-family: monospace;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #eef8ee;
+            border-left: 6px solid #008000;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Kiterjesztett euklideszi algoritmus polinomokra</h1>
+        <h2>Bemenet</h2>
+
+        <label>Test karakterisztikája (p prím):</label>
+        <input id="modulus" type="number" value="2" min="2"/>
+
+        <label id="label1">Első polinom a(x):</label>
+        <input id="polyA" value="" placeholder="x^2 + 2x + 1"/>
+
+        <label id="label2">Második polinom b(x):</label>
+        <input id="polyB" value="" placeholder="x^2 + 2x + 1"/>
+
+        <label for="checkbox">Alkalmazás: inverz modulo m(x)
+            <input type="checkbox" id="checkbox" name="checkbox">
+        </label>
+        <br><br>
+        <button onclick="runAlgorithm()">Futtatás</button>
+        <button onclick="clearOutput()">Törlés</button>
+        <div id="output"></div>
+    </div>
+<script>
+
+/**
+ * @param {number} n
+ * @param {number} d
+ */
+function mod(n, d) {
+    return ((n % d) + d) % d;
+}
+
+/**
+ * @param {number[]} poly
+ */
+function trim(poly) {
+    while (poly.length > 1 && poly[poly.length - 1] === 0) {
+        poly.pop();
+    }
+    return poly;
+}
+
+/**
+ * @param {number[]} poly
+ */
+function degree(poly) {
+    return poly.length - 1;
+}
+
+/**
+ * @param {number} n
+ * @param {number} p
+ */
+function inverse(n, p) {
+    n = mod(n, p);
+    for (let i = 1; i < p; i++) {
+        if (mod(n * i, p) === 1) return i;
+    }
+    throw new Error("Nincs multiplikatív inverz.");
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} p
+ */
+function polyAdd(a, b, p) {
+    const n = Math.max(a.length, b.length);
+    const r = Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+        r[i] = mod((a[i] || 0) + (b[i] || 0), p);
+    }
+    return trim(r);
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} p
+ */
+function polyMul(a, b, p) {
+    const r = Array(a.length + b.length-1).fill(0);
+    for (let i = 0; i < a.length; i++) {
+        for (let j = 0; j < b.length; j++) {
+            r[i + j] = mod(r[i + j] + a[i] * b[j], p);
+        }
+    }
+    return trim(r);
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} p
+ */
+function polySub(a, b, p) {
+    return polyAdd(a, polyMul(b, [-1], p), p);
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} p
+ */
+function polyDiv(a, b, p) {
+    if (b.length === 1 && b[0] === 0) {
+        throw new Error("Nullával való osztás.");
+    }
+    let q = [0];
+    let r = [...a];
+    let steps = [];
+    while (degree(r) >= degree(b) && !(r.length === 1 && r[0] === 0)) {
+        let degDiff = degree(r) - degree(b);
+        let leadR = r[degree(r)];
+        let leadB = b[degree(b)];
+        let factor = mod(leadR * inverse(leadB, p), p);
+        let term = Array(degDiff + 1).fill(0);
+        term[degDiff] = factor;
+        q = polyAdd(q, term, p);
+        let subtractPoly = polyMul(term, b, p);
+
+        steps.push({
+            remainderBefore: polyToString(r, p),
+            term: polyToString(term, p),
+            divisor: polyToString(b, p),
+            subtract: polyToString(subtractPoly, p),
+            remainderAfter: polyToString(polySub(r, subtractPoly, p), p)
+        });
+
+        r = polySub(r, subtractPoly, p);
+    }
+    return {
+        quotient: trim(q),
+        remainder: trim(r),
+        steps: steps
+    };
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} p
+ */
+function xgcd(a, b, p) {
+    let oldR = a;
+    let r = b;
+    let oldS = [1];
+    let s = [0];
+    let oldT = [0];
+    let t = [1];
+
+    let table = [];
+    let iteration = 0;
+    while (!(r.length === 1 && r[0] === 0)) {
+        const div = polyDiv(oldR, r, p);
+        const q = div.quotient;
+        const newR = div.remainder;
+        const newS = polySub(oldS, polyMul(q, s, p), p);
+        const newT = polySub(oldT, polyMul(q, t, p), p);
+
+        table.push({
+            i: iteration + 1,
+            r: polyToString(r, p),
+            s: polyToString(s, p),
+            t: polyToString(t, p),
+            q: polyToString(q, p),
+            divisionSteps: div.steps
+        });
+
+        oldR = r;
+        r = newR;
+        oldS = s;
+        s = newS;
+        oldT = t;
+        t = newT;
+        iteration++;
+    }
+
+    return {
+        gcd: oldR,
+        s: oldS,
+        t: oldT,
+        steps: table
+    };
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number[]} s
+ * @param {number[]} t
+ * @param {number} p
+ */
+function checkResult(a, b, s, t, p) {
+    return polyAdd(polyMul(s, a, p), polyMul(t, b, p), p);
+}
+
+/**
+ * @param {number[]} poly
+ * @param {number} p
+ */
+function polyToString(poly, p) {
+    if (poly.length === 1 && poly[0] === 0) return "0";
+    let terms = [];
+    for (let i = degree(poly); i >= 0; i--) {
+        let c = mod(poly[i], p);
+        if (c === 0) continue;
+        let term = "";
+        if (i === 0) {
+            term = c.toString();
+        }
+        else {
+            if (c !== 1) {
+                term += c;
+            }
+            term += "x";
+            if (i > 1) {
+                term += "^" + i;
+            }
+        }
+        terms.push(term);
+    }
+    return terms.join(" + ");
+}
+
+/**
+ * @param {string} str
+ * @param {number} p
+ */
+function parsePoly(str, p) {
+    str = str.replace(/\s+/g,"");
+    str = str.replace(/-/g,"+-");
+    if (str[0] === "+") {
+        str = str.substring(1);
+    }
+
+    const parts = str.split("+");
+    let coeffs = [];
+    for (let part of parts) {
+        if (part === "") continue;
+
+        let coeff = 0;
+        let power = 0;
+        if (part.includes("x")) {
+            const pieces = part.split("x");
+            if (pieces[0] === "" || pieces[0] === "+") {
+                coeff = 1;
+            }
+            else if (pieces[0] === "-") {
+                coeff = -1;
+            }
+            else {
+                coeff = parseInt(pieces[0]);
+            }
+
+            if (part.includes("^")) {
+                power = parseInt(part.split("^")[1]);
+            }
+            else {
+                power = 1;
+            }
+        }
+        else {
+            coeff = parseInt(part);
+            power = 0;
+        }
+        if (isNaN(coeff) || isNaN(power)) {
+            throw new Error("Nem megfelelő bemenet.");
+        }
+
+        coeff = mod(coeff, p);
+        while (coeffs.length <= power) {
+            coeffs.push(0);
+        }
+        coeffs[power] = mod(coeffs[power] + coeff, p);
+    }
+    if (coeffs.length === 0) {
+        coeffs = [0];
+    }
+    return trim(coeffs);
+}
+
+function runAlgorithm() {
+    const output = document.getElementById("output");
+    output.innerHTML = "";
+    try {
+        const p = parseInt(document.getElementById("modulus").value);
+        const aStr = document.getElementById("polyA").value;
+        const bStr = document.getElementById("polyB").value;
+        if (isNaN(p) || p < 2 || aStr === "" || bStr === "") {
+            throw new Error("Nem megfelelő bemenet.");
+        }
+
+        const a = parsePoly(aStr, p);
+        const b = parsePoly(bStr, p);
+        console.log(a)
+        console.log(b)
+
+        const result = xgcd(a, b, p);
+        console.log(result)
+        let html = "";
+
+        if (document.getElementById("checkbox").checked) {
+            if (result.gcd.length !== 1 || result.gcd[0] !== 1) {
+                throw new Error("Az inverz nem létezik");
+            }
+            html += `
+            <h2>Eredmények</h2>
+            <p><b>f(x)</b> = <span class="poly">${polyToString(a, p)}</span></p>
+            <p><b>m(x)</b> = <span class="poly">${polyToString(b, p)}</span></p>
+            <div class="result">
+                <h2>Végeredmény</h2>
+                <p>
+                    gcd(f,m) =
+                    <span class="poly">${polyToString(result.gcd, p)}</span>
+                </p>
+                <p>
+                    g(x) =
+                    <span class="poly">${polyToString(result.s, p)}</span>
+                </p>
+            </div>
+            `;
+        }
+        else {
+            html += `
+            <h2>Eredmények</h2>
+            <p><b>a(x)</b> = <span class="poly">${polyToString(a, p)}</span></p>
+            <p><b>b(x)</b> = <span class="poly">${polyToString(b, p)}</span></p>
+            <table>
+            <tr>
+                <th>Lépés</th>
+                <th>r<sub>i</sub>(x)</th>
+                <th>s<sub>i</sub>(x)</th>
+                <th>t<sub>i</sub>(x)</th>
+                <th>q<sub>i</sub>(x)</th>
+                <th>Hosszú osztás</th>
+            </tr>
+            `;
+            for (const step of result.steps) {
+                let divisionHTML = "";
+                for (const d of step.divisionSteps) {
+                    divisionHTML += `
+                    <div class="division">
+                        osztandó: ${d.remainderBefore}
+                        <br>
+                        hányados: ${d.term}
+                        <br>
+                        kivonás: ${d.term} * (${d.divisor}) = ${d.subtract}
+                        <br>
+                        maradék: ${d.remainderAfter}
+                    </div>
+                    <br>
+                    `;
+                }
+                html += `
+                <tr>
+                    <td>${step.i}.</td>
+                    <td class="poly">${step.r}</td>
+                    <td class="poly">${step.s}</td>
+                    <td class="poly">${step.t}</td>
+                    <td class="poly">${step.q}</td>
+                    <td>${divisionHTML}</td>
+                </tr>
+                `;
+            }
+            html += "</table>";
+            html += `
+            <div class="result">
+                <h2>Végeredmény</h2>
+                <p>
+                    gcd(a,b) =
+                    <span class="poly">${polyToString(result.gcd, p)}</span>
+                </p>
+                <p>
+                    s(x) =
+                    <span class="poly">${polyToString(result.s, p)}</span>
+                </p>
+                <p>
+                    t(x) =
+                    <span class="poly">${polyToString(result.t, p)}</span>
+                </p>
+                <h3>
+                    Ellenőrzés:
+                </h3>
+                <p class="poly">
+                    (${polyToString(result.s, p)}) * (${polyToString(a, p)}) + (${polyToString(result.t, p)}) * (${polyToString(b, p)})
+                    = ${polyToString(checkResult(a, b, result.s, result.t, p), p)}
+                    ${polyToString(result.gcd, p) === polyToString(checkResult(a, b, result.s, result.t, p), p) ? "✅" : "❌"}
+                </p>
+            </div>
+            `;
+        }
+        output.innerHTML = html;
+    }
+    catch (err) {
+        output.innerHTML = `<div style="background:#ffe0e0;padding:15px;margin-top:10px;border-radius:8px;color:#900;"><b>Hiba:</b> ${err.message}</div>`;
+    }
+}
+
+document.getElementById("checkbox").addEventListener("change", function() {
+    if (document.getElementById("checkbox").checked) {
+        document.getElementById("label1").textContent = "Polinom f(x):"
+        document.getElementById("label2").textContent = "Irreducibilis polinom m(x):"
+    }
+    else {
+        document.getElementById("label1").textContent = "Első polinom a(x):"
+        document.getElementById("label2").textContent = "Második polinom b(x):"
+    }
+});
+
+function clearOutput() {
+    document.getElementById("output").innerHTML = "";
+}
+
+</script>
+</body>
+</html>
